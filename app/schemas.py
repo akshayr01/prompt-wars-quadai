@@ -135,7 +135,10 @@ class AssessResponse(BaseModel):
     model_status: ModelStatus
     immediate_pause: bool
     headline: str = Field(min_length=1, max_length=120)
+    scenario_label: str = Field(default="Hook-stage pressure check", min_length=1, max_length=80)
     plain_summary: str = Field(min_length=1, max_length=360)
+    ai_reasoning: str = Field(default="", max_length=520)
+    agent_steps: list[str] = Field(default_factory=list, max_length=6)
     signals: list[SignalEvidence] = Field(default_factory=list, max_length=8)
     do_now: list[str] = Field(default_factory=list, max_length=5)
     verify_safely: list[str] = Field(default_factory=list, max_length=5)
@@ -160,8 +163,10 @@ class GeminiAssessment(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     risk_level: RiskLevel
+    scenario_label: str = Field(default="Hook-stage pressure check", min_length=1, max_length=80)
     signals: list[GeminiSignal] = Field(default_factory=list, max_length=6)
     plain_summary: str = Field(min_length=1, max_length=320)
+    reasoning: str = Field(default="", max_length=480)
     next_actions: list[str] = Field(default_factory=list, max_length=4)
     verification_steps: list[str] = Field(default_factory=list, max_length=4)
     uncertainty: list[str] = Field(default_factory=list, max_length=3)

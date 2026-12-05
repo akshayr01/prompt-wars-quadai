@@ -24,12 +24,12 @@ class Settings:
     max_selected_signals: int = 8
     max_request_body_bytes: int = 32 * 1024
     semaphore_wait_seconds: float = 8.0
-    gemini_timeout_seconds: float = 15.0
+    gemini_timeout_seconds: float = 22.0
     rate_limit_per_minute: int = 3
     translate_rate_limit_per_minute: int = 5
     max_gemini_calls_per_hour: int = 60
     max_translate_calls_per_hour: int = 60
-    max_gemini_output_tokens: int = 800
+    max_gemini_output_tokens: int = 650
     gemini_temperature: float = 0.1
 
 

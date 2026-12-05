@@ -127,12 +127,19 @@ def build_do_now(
 
     # Active / general hook prevention actions
     actions.append("Do not transfer money or share any OTP, UPI PIN, password, or screen access.")
-    if scenario in {"active_call", "video_call"} or "verification_blocking" in signal_ids or "secrecy_isolation" in signal_ids:
+    if (
+        scenario in {"active_call", "video_call"}
+        or "verification_blocking" in signal_ids
+        or "secrecy_isolation" in signal_ids
+        or not signal_ids
+    ):
         actions.append("End the call or stop replying if they are pressuring you. You do not need their permission to disconnect.")
     if "trust_or_identity_leverage" in signal_ids or "emotional_coercion" in signal_ids:
         actions.append("Do not send money just because a voice or face feels familiar — call their saved number.")
     elif "authority_leverage" in signal_ids or "threat_or_fear" in signal_ids:
         actions.append("Do not pay to 'avoid arrest', 'verify funds', or move money to a 'safe account'.")
+    elif not signal_ids:
+        actions.append("Contact the real person or organisation using a number or app you already trust — never details they gave you.")
     actions.append("Ask a trusted family member or friend to stay with you while you verify.")
     return actions[:4]
 
@@ -243,6 +250,70 @@ def build_headline_and_summary(
     )
 
 
+def _infer_scenario_label(
+    *,
+    signal_ids: set[SignalType],
+    clean_text: str,
+    money_already_sent: bool,
+    data_already_shared: bool,
+    risk_level: RiskLevel,
+) -> str:
+    lower = clean_text.lower()
+    if money_already_sent or data_already_shared:
+        return "Urgent post-loss recovery"
+    if "trust_or_identity_leverage" in signal_ids or "emotional_coercion" in signal_ids:
+        return "Familiar-voice / family emergency hook"
+    if ("authority_leverage" in signal_ids or "police" in lower or "cbi" in lower) and (
+        "threat_or_fear" in signal_ids or "arrest" in lower or "video call" in lower
+    ):
+        return "Fake official / digital arrest hook"
+    if "bank" in lower or "kyc" in lower or "otp" in lower or "upi" in lower:
+        return "Bank / KYC / credential hook"
+    if "parcel" in lower or "courier" in lower or "customs" in lower or "job" in lower:
+        return "Courier / job upfront-fee hook"
+    if not clean_text and not signal_ids and risk_level == "high":
+        return "Immediate pause (active pressure)"
+    if risk_level == "unclear":
+        return "No clear pressure pattern"
+    return "Active coercion / pressure hook"
+
+
+def _build_deterministic_reasoning(
+    *,
+    scenario_label: str,
+    signals: list[SignalEvidence],
+    risk_level: RiskLevel,
+    money_already_sent: bool,
+    data_already_shared: bool,
+) -> str:
+    if money_already_sent:
+        return (
+            "Financial loss was reported, so immediate containment takes priority over analysis. "
+            "Calling 1930 quickly gives banks and cyber-crime teams the best chance to freeze onward transfers."
+        )
+    if data_already_shared:
+        return (
+            "Sensitive codes, passwords, or remote screen access were exposed, which lets an attacker act on your accounts. "
+            "Securing your bank access directly via official channels stops further damage."
+        )
+    if not signals and risk_level == "high":
+        return (
+            "You requested immediate help during active pressure. Scammers rely on fear and urgency to stop you "
+            "from checking independently — pausing and disconnecting protects you right away."
+        )
+    if not signals or risk_level == "unclear":
+        return (
+            "No combination of urgency, secrecy, threats, or risky payment/credential demands was detected in what you shared. "
+            "Still verify unexpected requests independently if anything feels off."
+        )
+    labels = [s.label.lower() for s in signals[:4]]
+    joined = ", ".join(labels[:-1]) + (" and " + labels[-1] if len(labels) > 1 else labels[0])
+    return (
+        f"Pattern identified: {scenario_label}. The interaction combines {joined} "
+        "to create panic or isolation so you act before checking through a trusted, independent channel."
+    )
+
+
 def enforce_safety_policy(
     *,
     request_id: str,
@@ -264,6 +335,8 @@ def enforce_safety_policy(
 
     final_risk: RiskLevel = risk_floor
     summary_override: str | None = None
+    scenario_override: str | None = None
+    reasoning_override: str | None = None
 
     if model_assessment is not None:
         # Gemini can raise risk level, never lower it below deterministic floor
@@ -298,6 +371,12 @@ def enforce_safety_policy(
             candidate_summary = sanitize_model_sentence(model_assessment.plain_summary, 320)
             if candidate_summary and final_risk != "unclear":
                 summary_override = candidate_summary
+            candidate_label = sanitize_model_sentence(model_assessment.scenario_label, 80)
+            if candidate_label:
+                scenario_override = candidate_label
+            candidate_reasoning = sanitize_model_sentence(model_assessment.reasoning, 480)
+            if candidate_reasoning:
+                reasoning_override = candidate_reasoning
 
     # Re-check multi-signal floor after merging Gemini signals
     if len(merged_by_signal) >= 2 and RISK_ORDER[final_risk] < RISK_ORDER["high"]:
@@ -306,6 +385,14 @@ def enforce_safety_policy(
     signal_list = list(merged_by_signal.values())[:8]
     signal_ids = {item.signal for item in signal_list}
 
+    scenario_label = scenario_override or _infer_scenario_label(
+        signal_ids=signal_ids,
+        clean_text=clean_text,
+        money_already_sent=money_already_sent,
+        data_already_shared=data_already_shared,
+        risk_level=final_risk,
+    )
+
     headline, default_summary = build_headline_and_summary(
         risk_level=final_risk,
         signal_ids=signal_ids,
@@ -313,6 +400,31 @@ def enforce_safety_policy(
         data_already_shared=data_already_shared,
     )
     plain_summary = summary_override or default_summary
+    ai_reasoning = reasoning_override or _build_deterministic_reasoning(
+        scenario_label=scenario_label,
+        signals=signal_list,
+        risk_level=final_risk,
+        money_already_sent=money_already_sent,
+        data_already_shared=data_already_shared,
+    )
+
+    signal_names_summary = ", ".join(s.label for s in signal_list[:5]) or "none"
+    gemini_step = (
+        f"AI Reasoning (Gemini): Analysed scenario '{scenario_label}' and generated case-specific reasoning."
+        if model_status == "used"
+        else (
+            "AI Reasoning: Bypassed intentionally for instant zero-wait emergency guidance."
+            if model_status == "skipped"
+            else "AI Reasoning: Temporarily unavailable — safety rule engine generated case guidance."
+        )
+    )
+    agent_steps = [
+        "Privacy Protection: Masked any OTP, PIN, phone number, Aadhaar/PAN, or account numbers.",
+        f"Pattern Detection: Found {len(signal_list)} pressure signal(s) ({signal_names_summary}); risk level = '{final_risk}'.",
+        gemini_step,
+        f"Safety Verification: Verified verbatim quotes against input, removed unapproved links/phones, and locked '{final_risk}' risk floor.",
+        "Action Plan: Generated tailored verification steps and official reporting routes.",
+    ]
 
     do_now = build_do_now(
         risk_level=final_risk,
@@ -329,6 +441,28 @@ def enforce_safety_policy(
         data_already_shared=data_already_shared,
         clean_text=clean_text,
     )
+
+    # Merge sanitized, case-specific Gemini actions & verification steps while keeping
+    # mandatory deterministic protections first (never weaken loss/unclear templates).
+    if (
+        model_assessment is not None
+        and not money_already_sent
+        and not data_already_shared
+        and final_risk != "unclear"
+    ):
+        existing_do = {s.lower() for s in do_now}
+        for cand in model_assessment.next_actions:
+            safe_step = sanitize_model_sentence(cand, 180)
+            if safe_step and safe_step.lower() not in existing_do and len(do_now) < 4:
+                do_now.append(safe_step)
+                existing_do.add(safe_step.lower())
+
+        existing_verify = {s.lower() for s in verify_safely}
+        for cand in model_assessment.verification_steps:
+            safe_step = sanitize_model_sentence(cand, 180)
+            if safe_step and safe_step.lower() not in existing_verify and len(verify_safely) < 4:
+                verify_safely.append(safe_step)
+                existing_verify.add(safe_step.lower())
     reporting_routes = select_reporting_routes(
         risk_level=final_risk,
         signal_ids=signal_ids,
@@ -348,7 +482,10 @@ def enforce_safety_policy(
         model_status=model_status,
         immediate_pause=needs_immediate_pause or final_risk in {"critical", "high"},
         headline=headline[:120],
+        scenario_label=scenario_label[:80],
         plain_summary=plain_summary[:360],
+        ai_reasoning=ai_reasoning[:520],
+        agent_steps=agent_steps[:6],
         signals=signal_list,
         do_now=do_now[:5],
         verify_safely=verify_safely[:5],

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PAUSE — A scam-pressure interruption tool</title>
+  <title>PAUSE — AI Scam-Pressure Interruption Companion</title>
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
@@ -13,66 +13,125 @@
     <div class="container header-inner">
       <div class="brand">
         <span class="brand-name">PAUSE</span>
-        <span class="brand-sub">Scam-pressure interruption companion</span>
+        <span class="brand-sub">AI scam-pressure interruption</span>
       </div>
       <p class="tagline">Pause. Verify. Protect.</p>
     </div>
   </header>
 
   <main id="main-content" class="container">
-    <section class="hero-card" aria-labelledby="hero-heading">
-      <span class="step-pill">Step 1 — Take a breath</span>
-      <h1 id="hero-heading">Someone pressuring you to act right now?</h1>
+    <!-- SCREEN 1: AI-First Smart Input + Instant Emergency Options -->
+    <section id="home-section" class="screen-card" aria-labelledby="hero-heading">
+      <h1 id="hero-heading">Someone pressuring you right now?</h1>
       <p class="hero-copy">
-        Stop for 30 seconds. You do not have to stay on the line, send money, or share any code.
+        Paste what they said or describe the call. Our AI spots manipulation tactics, explains the trap, and gives safe next steps.
       </p>
 
-      <div class="hero-actions">
-        <button id="btn-help-pause" type="button" class="btn btn-primary btn-hero">
-          <span class="btn-title">Help me pause</span>
-          <span class="btn-sub">Get immediate safety steps — no typing needed</span>
+      <form id="assess-form" novalidate>
+        <div class="smart-input-wrap">
+          <label for="message-text" class="sr-only">
+            Paste what the caller or message said
+          </label>
+          <textarea
+            id="message-text"
+            name="message_text"
+            rows="4"
+            maxlength="4000"
+            placeholder="Example: A caller says they are from CBI, told me to stay on the video call, not tell my family, and transfer money in 15 minutes or I will be arrested..."
+          ></textarea>
+          <div class="input-meta-row">
+            <span id="char-count" class="char-count">0 / 4,000 characters</span>
+            <span class="privacy-inline">OTPs, phones &amp; IDs are auto-redacted</span>
+          </div>
+        </div>
+
+        <div class="sample-bar" aria-label="Try an example scenario">
+          <span class="sample-label">Try a scenario:</span>
+          <div class="sample-row">
+            <button type="button" class="btn-chip" data-sample="official">Fake police / CBI call</button>
+            <button type="button" class="btn-chip" data-sample="family">Family voice emergency</button>
+            <button type="button" class="btn-chip" data-sample="bank">Bank KYC / OTP threat</button>
+            <button type="button" class="btn-chip" data-sample="neutral">Normal message</button>
+          </div>
+        </div>
+
+        <button id="btn-submit-check" type="submit" class="btn btn-primary btn-full">
+          Analyse with AI
         </button>
-        <button id="btn-open-check" type="button" class="btn btn-secondary btn-hero">
-          <span class="btn-title">Check what they said</span>
-          <span class="btn-sub">Spot manipulation tactics in a call or message</span>
+
+        <details class="extra-options">
+          <summary>Optional: did you already send money or share a code?</summary>
+          <div class="already-checks">
+            <label class="check-item">
+              <input id="chk-money-sent" type="checkbox" name="money_already_sent">
+              <span>Money was already sent or payment approved</span>
+            </label>
+            <label class="check-item">
+              <input id="chk-data-shared" type="checkbox" name="data_already_shared">
+              <span>OTP, PIN, password, or screen access was already shared</span>
+            </label>
+          </div>
+        </details>
+      </form>
+
+      <div class="emergency-divider"><span>Or get instant help without typing</span></div>
+
+      <div class="quick-emergency-grid">
+        <button id="btn-help-pause" type="button" class="btn btn-secondary btn-emergency">
+          <span class="btn-title">Help me pause</span>
+          <span class="btn-sub">Instant safety steps — zero typing</span>
+        </button>
+
+        <button id="btn-money-sent-now" type="button" class="btn-urgent-link">
+          <span class="urgent-title">Money already sent?</span>
+          <span class="urgent-sub">Show emergency 1930 helpline steps</span>
         </button>
       </div>
 
-      <button id="btn-money-sent-now" type="button" class="btn-urgent-link">
-        <span class="urgent-title">Already sent money or shared a code?</span>
-        <span class="urgent-sub">Tap here for emergency 1930 helpline steps</span>
-      </button>
-
       <p class="reassurance-note">
-        Privacy note: Never type OTPs, UPI PINs, passwords, or bank numbers here. Nothing you type is saved.
+        Never enter passwords, OTPs, UPI PINs, or bank numbers. Nothing you type is stored.
       </p>
+    </section>
+
+    <!-- LIVE AI PROGRESS CARD -->
+    <section id="analyzing-section" class="screen-card hidden" role="status" aria-live="polite" aria-labelledby="analyzing-heading">
+      <h2 id="analyzing-heading">Analysing what you shared…</h2>
+      <p class="section-hint">Do not send money or share codes while this checks.</p>
+      <ul id="live-steps-list" class="live-steps-list"></ul>
     </section>
 
     <div id="status-banner" class="status-banner hidden" role="status" aria-live="polite"></div>
 
-    <section id="results-section" class="results-card hidden" aria-live="polite" aria-labelledby="results-headline">
+    <!-- SCREEN 2: AI Reasoning & Action Plan -->
+    <section id="results-section" class="screen-card hidden" aria-live="polite" aria-labelledby="results-headline">
+      <div class="top-nav-row">
+        <button id="btn-start-again" type="button" class="btn-back">← Check another message</button>
+      </div>
+
       <div class="result-header">
-        <span id="risk-badge" class="risk-badge">Risk level</span>
+        <div class="badge-row">
+          <span id="risk-badge" class="risk-badge">Risk level</span>
+          <span id="scenario-pill" class="scenario-pill">Scenario</span>
+          <span id="ai-mode-badge" class="ai-mode-badge">Gemini AI</span>
+        </div>
         <h2 id="results-headline">Pause before you act</h2>
         <p id="results-summary" class="results-summary"></p>
       </div>
 
       <div class="translate-bar">
-        <label for="select-lang" class="translate-label">Need this in another language?</label>
-        <div class="translate-controls">
-          <select id="select-lang" class="lang-select">
-            <option value="en">English (Original)</option>
-            <option value="hi">हिन्दी (Hindi)</option>
-            <option value="kn">ಕನ್ನಡ (Kannada)</option>
-            <option value="ta">தமிழ் (Tamil)</option>
-            <option value="te">తెలుగు (Telugu)</option>
-            <option value="bn">বাংলা (Bengali)</option>
-            <option value="mr">मराठी (Marathi)</option>
-          </select>
-          <button id="btn-translate" type="button" class="btn btn-secondary btn-compact">
-            Translate
-          </button>
-        </div>
+        <label for="select-lang" class="translate-label">Read in another language:</label>
+        <select id="select-lang" class="lang-select">
+          <option value="en">English (Original)</option>
+          <option value="hi">हिन्दी (Hindi)</option>
+          <option value="kn">ಕನ್ನಡ (Kannada)</option>
+          <option value="ta">தமிழ் (Tamil)</option>
+          <option value="te">తెలుగు (Telugu)</option>
+          <option value="bn">বাংলা (Bengali)</option>
+          <option value="mr">मराठी (Marathi)</option>
+        </select>
+        <button id="btn-translate" type="button" class="btn btn-secondary btn-compact">
+          Translate
+        </button>
       </div>
 
       <!-- Fixed result order per AGENTS.md Section 3.2 -->
@@ -83,6 +142,10 @@
 
       <section id="block-signals" class="result-block" aria-labelledby="heading-why">
         <h3 id="heading-why">2. Why this is concerning</h3>
+        <div id="reasoning-card" class="reasoning-card hidden">
+          <p class="reasoning-title">AI Reasoning for Your Case</p>
+          <p id="reasoning-text" class="reasoning-text"></p>
+        </div>
         <div id="signals-container" class="signals-list"></div>
       </section>
 
@@ -101,129 +164,17 @@
         <ul id="list-limits" class="plain-list"></ul>
       </section>
 
+      <details id="agent-trace-panel" class="agent-trace-panel">
+        <summary>How the AI analysed this</summary>
+        <ol id="agent-trace-list" class="agent-trace-list"></ol>
+      </details>
+
       <div class="result-footer-actions">
         <button id="btn-share-summary" type="button" class="btn btn-secondary">
           Copy summary for family or friend
         </button>
-        <button id="btn-start-again" type="button" class="btn btn-ghost">
-          Start again
-        </button>
       </div>
       <p id="copy-feedback" class="copy-feedback" role="status" aria-live="polite"></p>
-    </section>
-
-    <section id="check-section" class="form-card" aria-labelledby="check-heading">
-      <div class="form-header">
-        <span class="step-pill">Step 2 — Optional check</span>
-        <h2 id="check-heading">Check a suspicious call or message</h2>
-        <p class="section-hint">
-          Tap whatever matches your situation, paste their words if you can, and check for pressure tactics.
-        </p>
-      </div>
-
-      <div class="sample-bar" aria-label="Sample scenarios for quick testing">
-        <span class="sample-label">Try a sample scenario:</span>
-        <div class="sample-row">
-          <button type="button" class="btn-chip" data-sample="official">Fake police / CBI call</button>
-          <button type="button" class="btn-chip" data-sample="family">Familiar voice emergency</button>
-          <button type="button" class="btn-chip" data-sample="neutral">Normal family message</button>
-        </div>
-      </div>
-
-      <form id="assess-form" novalidate>
-        <fieldset class="field-group">
-          <legend>How are they contacting you?</legend>
-          <div class="radio-grid">
-            <label class="choice-pill">
-              <input type="radio" name="scenario" value="active_call" checked>
-              <span>Phone call</span>
-            </label>
-            <label class="choice-pill">
-              <input type="radio" name="scenario" value="video_call">
-              <span>Video call</span>
-            </label>
-            <label class="choice-pill">
-              <input type="radio" name="scenario" value="message">
-              <span>SMS / WhatsApp</span>
-            </label>
-            <label class="choice-pill">
-              <input type="radio" name="scenario" value="other">
-              <span>Other</span>
-            </label>
-          </div>
-        </fieldset>
-
-        <fieldset class="field-group">
-          <legend>Are they doing any of these? (Tap all that apply)</legend>
-          <div class="checkbox-grid">
-            <label class="check-item">
-              <input type="checkbox" name="selected_signals" value="on_call_now">
-              <span>On a live call or video call right now</span>
-            </label>
-            <label class="check-item">
-              <input type="checkbox" name="selected_signals" value="money_request">
-              <span>Asking me to send money</span>
-            </label>
-            <label class="check-item">
-              <input type="checkbox" name="selected_signals" value="credential_or_access">
-              <span>Asking for OTP, PIN, password or screen share</span>
-            </label>
-            <label class="check-item">
-              <input type="checkbox" name="selected_signals" value="stay_on_line">
-              <span>Telling me not to hang up</span>
-            </label>
-            <label class="check-item">
-              <input type="checkbox" name="selected_signals" value="secrecy">
-              <span>Telling me not to tell family or anyone</span>
-            </label>
-            <label class="check-item">
-              <input type="checkbox" name="selected_signals" value="authority_claim">
-              <span>Claiming to be police, CBI, bank or courier</span>
-            </label>
-            <label class="check-item">
-              <input type="checkbox" name="selected_signals" value="family_claim">
-              <span>Claiming to be a family member or friend</span>
-            </label>
-          </div>
-        </fieldset>
-
-        <fieldset class="field-group already-group">
-          <legend>Did anything already happen?</legend>
-          <div class="checkbox-grid">
-            <label class="check-item">
-              <input id="chk-money-sent" type="checkbox" name="money_already_sent">
-              <span>Money already sent or payment approved</span>
-            </label>
-            <label class="check-item">
-              <input id="chk-data-shared" type="checkbox" name="data_already_shared">
-              <span>Code, password, or screen access already shared</span>
-            </label>
-          </div>
-        </fieldset>
-
-        <div class="field-group">
-          <label for="message-text" class="textarea-label">
-            What did they say or ask you to do? (Optional)
-          </label>
-          <textarea
-            id="message-text"
-            name="message_text"
-            rows="4"
-            maxlength="4000"
-            placeholder="Paste their message or briefly describe what they are saying..."
-          ></textarea>
-          <span id="char-count" class="char-count">0 / 4,000 characters</span>
-        </div>
-
-        <div class="form-actions">
-          <button id="btn-submit-check" type="submit" class="btn btn-primary">
-            Check pressure tactics
-          </button>
-          <button id="btn-reset-top" type="button" class="btn btn-ghost">
-            Clear &amp; start again
-          </button>
-        </div>
-      </form>
     </section>
   </main>
 

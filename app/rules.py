@@ -317,6 +317,7 @@ def run_deterministic_triage(
         risk_floor = "critical"
     elif (
         len(sig_set) >= 2
+        or (active_pressure and not clean_text)
         or (active_pressure and ("stay_on_line" in selected_signals or "secrecy" in selected_signals))
         or (active_pressure and scenario in {"active_call", "video_call"})
     ):
