@@ -221,3 +221,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Extra credential/env safety
+.env.*
+!.env.example
+*.json
