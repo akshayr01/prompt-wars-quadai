@@ -34,6 +34,47 @@ SignalType = Literal[
 RiskLevel = Literal["critical", "high", "caution", "unclear"]
 ModelStatus = Literal["used", "skipped", "unavailable"]
 EvidenceSource = Literal["quoted_text", "selected_context"]
+TargetLanguage = Literal["hi", "kn", "ta", "te", "bn", "mr"]
+
+
+class TranslateSignalIn(BaseModel):
+    """Safe guidance text fields of a detected signal for optional translation."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    label: str = Field(min_length=1, max_length=60)
+    why_it_matters: str = Field(min_length=1, max_length=240)
+    protective_action: str = Field(min_length=1, max_length=240)
+
+
+class TranslateRequest(BaseModel):
+    """Inbound payload for translating rendered guidance cards (no raw transcripts)."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    target_language: TargetLanguage
+    headline: str = Field(min_length=1, max_length=140)
+    plain_summary: str = Field(min_length=1, max_length=380)
+    do_now: list[str] = Field(default_factory=list, max_length=5)
+    verify_safely: list[str] = Field(default_factory=list, max_length=5)
+    limitations: list[str] = Field(default_factory=list, max_length=5)
+    signals: list[TranslateSignalIn] = Field(default_factory=list, max_length=8)
+
+
+class TranslateResponse(BaseModel):
+    """Translated guidance fields returned to the browser."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    request_id: str = Field(min_length=1, max_length=64)
+    target_language: TargetLanguage
+    translation_status: Literal["used", "unavailable"]
+    headline: str = Field(min_length=1, max_length=300)
+    plain_summary: str = Field(min_length=1, max_length=700)
+    do_now: list[str] = Field(default_factory=list, max_length=5)
+    verify_safely: list[str] = Field(default_factory=list, max_length=5)
+    limitations: list[str] = Field(default_factory=list, max_length=5)
+    signals: list[TranslateSignalIn] = Field(default_factory=list, max_length=8)
 
 
 class AssessRequest(BaseModel):

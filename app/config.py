@@ -26,7 +26,9 @@ class Settings:
     semaphore_wait_seconds: float = 8.0
     gemini_timeout_seconds: float = 15.0
     rate_limit_per_minute: int = 3
+    translate_rate_limit_per_minute: int = 5
     max_gemini_calls_per_hour: int = 60
+    max_translate_calls_per_hour: int = 60
     max_gemini_output_tokens: int = 800
     gemini_temperature: float = 0.1
 

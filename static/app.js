@@ -25,12 +25,15 @@
   const btnResetTop = document.getElementById("btn-reset-top");
   const btnShareSummary = document.getElementById("btn-share-summary");
   const btnStartAgain = document.getElementById("btn-start-again");
+  const selectLang = document.getElementById("select-lang");
+  const btnTranslate = document.getElementById("btn-translate");
   const chkMoneySent = document.getElementById("chk-money-sent");
   const chkDataShared = document.getElementById("chk-data-shared");
   const checkSection = document.getElementById("check-section");
 
   let inFlight = false;
   let lastRendered = null;
+  let lastEnglishResult = null;
 
   const SAMPLES = {
     official: {
@@ -159,8 +162,14 @@
     };
   }
 
-  function renderResult(data, scrollToResult) {
+  function renderResult(data, scrollToResult, isTranslation) {
     lastRendered = data;
+    if (!isTranslation) {
+      lastEnglishResult = data;
+      if (selectLang) {
+        selectLang.value = "en";
+      }
+    }
     copyFeedback.textContent = "";
 
     const level = RISK_LABELS[data.risk_level] ? data.risk_level : "high";
@@ -346,7 +355,85 @@
     copyFeedback.textContent = "";
     resultsSection.classList.add("hidden");
     lastRendered = null;
+    lastEnglishResult = null;
+    if (selectLang) {
+      selectLang.value = "en";
+    }
     document.getElementById("hero-heading").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  async function translateGuidance() {
+    if (!lastEnglishResult || inFlight) return;
+    const target = selectLang ? selectLang.value : "en";
+    if (target === "en") {
+      hideStatus();
+      renderResult(lastEnglishResult, false, true);
+      return;
+    }
+
+    inFlight = true;
+    btnTranslate.disabled = true;
+    showStatus("Translating guidance…");
+
+    const reqBody = {
+      target_language: target,
+      headline: lastEnglishResult.headline || "Pause before you act",
+      plain_summary: lastEnglishResult.plain_summary || "",
+      do_now: lastEnglishResult.do_now || [],
+      verify_safely: lastEnglishResult.verify_safely || [],
+      limitations: lastEnglishResult.limitations || [],
+      signals: (lastEnglishResult.signals || []).map((s) => ({
+        label: s.label,
+        why_it_matters: s.why_it_matters,
+        protective_action: s.protective_action
+      }))
+    };
+
+    try {
+      const response = await fetch("/api/translate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify(reqBody)
+      });
+      const body = await response.json();
+      if (response.ok && body.translation_status === "used") {
+        hideStatus();
+        const mergedSignals = (lastEnglishResult.signals || []).map((orig, idx) => {
+          const tr = (body.signals || [])[idx];
+          if (!tr) return orig;
+          return {
+            ...orig,
+            label: tr.label,
+            why_it_matters: tr.why_it_matters,
+            protective_action: tr.protective_action
+          };
+        });
+        renderResult(
+          {
+            ...lastEnglishResult,
+            headline: body.headline,
+            plain_summary: body.plain_summary,
+            do_now: body.do_now,
+            verify_safely: body.verify_safely,
+            limitations: body.limitations,
+            signals: mergedSignals
+          },
+          false,
+          true
+        );
+      } else {
+        showStatus(
+          (body && body.detail) ||
+            "Translation is unavailable right now. English safety guidance remains below."
+        );
+      }
+    } catch (_err) {
+      showStatus("Translation request failed. English safety guidance remains below.");
+    } finally {
+      inFlight = false;
+      btnTranslate.disabled = false;
+    }
   }
 
   btnHelpPause.addEventListener("click", () => {
@@ -398,6 +485,9 @@
 
   btnResetTop.addEventListener("click", resetAll);
   btnStartAgain.addEventListener("click", resetAll);
+  if (btnTranslate) {
+    btnTranslate.addEventListener("click", translateGuidance);
+  }
 
   btnShareSummary.addEventListener("click", async () => {
     if (!lastRendered) return;

@@ -19,6 +19,8 @@ class JsonFormatter(logging.Formatter):
         "risk_level",
         "detected_signals",
         "model_status",
+        "target_language",
+        "translation_status",
         "latency_ms",
         "retry_count",
         "token_usage",

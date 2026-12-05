@@ -20,8 +20,9 @@ from app.graph import build_pause_graph
 from app.logging_config import configure_logging, log_assessment_event
 from app.rules import normalise_and_redact, run_deterministic_triage
 from app.safety import enforce_safety_policy
-from app.schemas import AssessRequest, AssessResponse
+from app.schemas import AssessRequest, AssessResponse, TranslateRequest, TranslateResponse
 from app.services.gemini import GeminiBusyError, GeminiHookService
+from app.services.translate import CloudTranslationService
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
@@ -125,14 +126,19 @@ def create_app(
     *,
     settings: Settings | None = None,
     gemini_service: GeminiHookService | None = None,
+    translate_service: CloudTranslationService | None = None,
     rate_limiter: SessionRateLimiter | None = None,
 ) -> FastAPI:
     cfg = settings or get_settings()
     logger = configure_logging(cfg.log_level)
     service = gemini_service or GeminiHookService(cfg)
+    translator = translate_service or CloudTranslationService(cfg)
     graph = build_pause_graph(service)
     limiter = rate_limiter or SessionRateLimiter(
         max_requests=cfg.rate_limit_per_minute, window_seconds=60.0
+    )
+    translate_limiter = SessionRateLimiter(
+        max_requests=cfg.translate_rate_limit_per_minute, window_seconds=60.0
     )
 
     app = FastAPI(
@@ -352,6 +358,80 @@ def create_app(
             if issue_cookie:
                 _set_session_cookie(resp, session_id, _is_https_request(request))
             return resp
+
+    @app.post("/api/translate")
+    async def translate_guidance(request: Request):
+        start_time = time.monotonic()
+        request_id = uuid.uuid4().hex[:16]
+
+        content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
+        if content_type != "application/json":
+            return JSONResponse(
+                status_code=415,
+                content={"detail": "Unsupported content type. Send application/json."},
+            )
+
+        raw_body = await request.body()
+        if len(raw_body) > cfg.max_request_body_bytes:
+            return JSONResponse(
+                status_code=413,
+                content={"detail": "Translation payload is too large."},
+            )
+
+        try:
+            payload = TranslateRequest.model_validate_json(raw_body)
+        except ValidationError as exc:
+            if any(err.get("type") == "json_invalid" for err in exc.errors()):
+                return JSONResponse(status_code=400, content={"detail": "Malformed JSON payload."})
+            return JSONResponse(status_code=422, content={"detail": "Invalid translation fields."})
+        except Exception:
+            return JSONResponse(status_code=400, content={"detail": "Malformed JSON payload."})
+
+        session_id = request.cookies.get(SESSION_COOKIE_NAME)
+        issue_cookie = False
+        if not session_id:
+            session_id = secrets.token_urlsafe(24)
+            issue_cookie = True
+
+        if not translate_limiter.allow(session_id):
+            resp = JSONResponse(
+                status_code=429,
+                content={"detail": "Translation limit reached for now. English safety steps remain visible below."},
+            )
+            if issue_cookie:
+                _set_session_cookie(resp, session_id, _is_https_request(request))
+            return resp
+
+        result = await translator.translate_guidance(payload)
+        latency_ms = int((time.monotonic() - start_time) * 1000)
+
+        safe_fields = {
+            "request_id": request_id,
+            "route": "/api/translate",
+            "status_code": 200,
+            "target_language": payload.target_language,
+            "translation_status": result.status,
+            "latency_ms": latency_ms,
+        }
+        if result.error_code:
+            safe_fields["error_code"] = result.error_code
+        logger.info("translation_completed", extra={"safe_fields": safe_fields})
+
+        out = TranslateResponse(
+            request_id=request_id,
+            target_language=payload.target_language,
+            translation_status=result.status,  # type: ignore[arg-type]
+            headline=result.headline,
+            plain_summary=result.plain_summary,
+            do_now=result.do_now,
+            verify_safely=result.verify_safely,
+            limitations=result.limitations,
+            signals=result.signals,
+        )
+        resp = JSONResponse(status_code=200, content=out.model_dump())
+        if issue_cookie:
+            _set_session_cookie(resp, session_id, _is_https_request(request))
+        return resp
 
     return app
 
