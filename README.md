@@ -27,10 +27,23 @@
 
 ## Architecture
 
-`FastAPI (single origin: UI + API)` → `Deterministic Redaction & Hook Pre-Triage` → `LangGraph StateGraph` (`normalise_input` → `detect_hook_signals` → optional single bounded `assess_with_gemini` → `enforce_safety_policy` → `compose_action_plan`) → `Pydantic-Validated Response`
+```mermaid
+flowchart TD
+    U["User on Phone or Desktop"] --> CR["Google Cloud Run (Single FastAPI Service)"]
+    CR --> UI["Static Accessible UI (index.html, styles.css, app.js)"]
+    CR --> API["POST /api/assess + GET /health"]
+    API --> VAL["Pydantic Validation + 32 KB Cap + Session Limiter"]
+    VAL --> G1["LangGraph: normalise_input (PII and OTP Redaction)"]
+    G1 --> G2["LangGraph: detect_hook_signals (8-Signal Taxonomy + Risk Floor)"]
+    G2 -->|"No-text pause or Money/Data already lost"| G4["LangGraph: enforce_safety_policy"]
+    G2 -->|"Text analysis requested"| G3["LangGraph: assess_with_gemini (1 bounded Vertex AI call, Semaphore=1)"]
+    G3 -->|"Success or deterministic fallback"| G4
+    G4 --> G5["LangGraph: compose_action_plan"]
+    G5 --> RES["Fixed-Order Safety Card + Redacted JSON Cloud Logs"]
+```
 
-- **Single Cloud Run Service:** FastAPI serves `static/index.html`, CSS, JS, `/healthz`, and `POST /api/assess` from one origin.
-- **Bounded Vertex AI Gemini Call:** Uses `google-genai` (`HttpOptions(api_version="v1")`) with `gemini-3.8-flash` (configured via `GEMINI_MODEL`), strict JSON schema (`GeminiAssessment`), `temperature=0.1`, `max_output_tokens=700`, process-wide `asyncio.Semaphore(1)`, and at most 1 retry for transient `429`/`503` errors.
+- **Single Cloud Run Service:** FastAPI serves `static/index.html`, CSS, JS, `/health` (`/healthz`), and `POST /api/assess` from one origin.
+- **Bounded Vertex AI Gemini Call:** Uses `google-genai` (`HttpOptions(api_version="v1", retry_options=HttpRetryOptions(attempts=1))`) with `gemini-3.8-flash` (configured via `GEMINI_MODEL`), strict JSON schema (`GeminiAssessment`), `temperature=0.1`, `max_output_tokens=800`, `ThinkingConfig(thinking_budget=0)`, process-wide `asyncio.Semaphore(1)`, hourly call cap (`60/hr`), and at most 1 retry for transient `429`/`503` errors.
 - **Deterministic Guardrails:** Active/no-text pause and already-lost routes bypass Gemini entirely. If Gemini is unavailable, throttled, or returns malformed output, the deterministic rules and safety policy still deliver full guidance. Gemini cannot lower the deterministic risk floor, invent URLs/phone numbers, or fabricate quotes.
 
 ## Privacy, Security & Rate-Limit Scope
