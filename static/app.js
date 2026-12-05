@@ -304,6 +304,7 @@
 
     if (analyseText && payload.message_text.length > 0 && !payload.money_already_sent && !payload.data_already_shared) {
       showStatus("Checking the pressure tactics… Keep following the safety steps below while this checks.");
+      statusBanner.scrollIntoView({ behavior: "smooth", block: "start" });
     } else {
       hideStatus();
     }
