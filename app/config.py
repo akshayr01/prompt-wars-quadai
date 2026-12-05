@@ -29,7 +29,7 @@ class Settings:
     translate_rate_limit_per_minute: int = 5
     max_gemini_calls_per_hour: int = 60
     max_translate_calls_per_hour: int = 60
-    max_gemini_output_tokens: int = 650
+    max_gemini_output_tokens: int = 800
     gemini_temperature: float = 0.1
 
 

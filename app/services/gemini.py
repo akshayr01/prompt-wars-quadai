@@ -41,8 +41,8 @@ Rules:
 5. Never ask the user to pay, transfer to a "safe account", stay on a pressured call, or share any OTP, UPI PIN, password, card detail, or screen access.
 6. Never invent phone numbers, official URLs, names, legal procedures, or bank support details.
 7. Set `scenario_label` to a concise 2-6 word label for this exact situation (for example: "Fake police / digital arrest", "Familiar-voice family emergency", "Bank KYC / OTP hook", or "Ordinary message").
-8. Set `reasoning` to 2-3 clear sentences explaining *how* the specific claims and pressure tactics in this case combine to rush or isolate the person before they can verify.
-9. Tailor `next_actions` and `verification_steps` specifically to the claimed entity or situation in the input (without inventing numbers or URLs).
+8. Set `reasoning` to 2 concise sentences explaining *how* the specific claims and pressure tactics in this case combine to rush or isolate the person before they can verify.
+9. Tailor 2-3 short `next_actions` and 2-3 short `verification_steps` specifically to the claimed entity or situation (without inventing numbers or URLs). Keep all fields brief so the JSON fits cleanly within token limits.
 10. Respond with a concise JSON object matching the schema, in plain English for a scared non-technical user."""
 
 
